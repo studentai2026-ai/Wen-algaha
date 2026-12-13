@@ -6,6 +6,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+typedef ProductMap = Map<String, dynamic>;
+
 const String _apiKey = 'YOUR_API_KEY';
 const String _appId = 'YOUR_APP_ID';
 const String _messagingSenderId = 'YOUR_SENDER_ID';
@@ -67,7 +69,7 @@ class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
   SharedPreferencesWithCache? _prefsCache;
   Set<String> _favorites = {};
-  List> _localProducts = [];
+  List<ProductMap> _localProducts = [];
   Position? _userPosition;
 
   String _searchQuery = '';
@@ -93,7 +95,7 @@ class _MainShellState extends State<MainShell> {
     'متنوع',
   ];
 
-  final List> _defaultProducts = [
+  final List<ProductMap> _defaultProducts = [
     {
       'id': 'p1',
       'name': 'بطارية طاقة شمسية 150 أمبير',
@@ -158,12 +160,12 @@ class _MainShellState extends State<MainShell> {
     );
     final savedFavs = cache.getStringList('favorites_ids') ?? [];
     final savedJson = cache.getString('local_products_json');
-    List> parsedLocal = [];
+    List<ProductMap> parsedLocal = [];
     if (savedJson != null && savedJson.isNotEmpty) {
       try {
         final decoded = jsonDecode(savedJson) as List<dynamic>;
         parsedLocal = decoded
-            .map((e) => Map<String, dynamic>.from(e as Map))
+            .map((e) => ProductMap.from(e as Map))
             .toList();
       } catch (_) {}
     }
@@ -188,7 +190,7 @@ class _MainShellState extends State<MainShell> {
     await _prefsCache?.setStringList('favorites_ids', _favorites.toList());
   }
 
-  Future<void> _saveLocalProduct(Map<String, dynamic> newProduct) async {
+  Future<void> _saveLocalProduct(ProductMap newProduct) async {
     setState(() {
       _localProducts.insert(0, newProduct);
     });
@@ -248,7 +250,7 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
-  String? _formatDistanceKm(Map<String, dynamic> data) {
+  String? _formatDistanceKm(ProductMap data) {
     if (_userPosition == null) return null;
     final lat = (data['latitude'] as num?)?.toDouble();
     final lng = (data['longitude'] as num?)?.toDouble();
@@ -292,7 +294,7 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
-  void _showPaymentDialog(BuildContext context, Map<String, dynamic> product) {
+  void _showPaymentDialog(BuildContext context, ProductMap product) {
     String selectedMethod = 'بنكك (Bankak)';
     final txCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
@@ -407,7 +409,7 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  List> _applyFilters(List> source) {
+  List<ProductMap> _applyFilters(List<ProductMap> source) {
     final filtered = source.where((item) {
       final id = (item['id'] ?? item['name']).toString();
       if (_onlyFavorites && !_favorites.contains(id)) return false;
@@ -452,7 +454,7 @@ class _MainShellState extends State<MainShell> {
     return filtered;
   }
 
-  Widget _buildProductCard(Map<String, dynamic> data) {
+  Widget _buildProductCard(ProductMap data) {
     final id = (data['id'] ?? data['name']).toString();
     final isFav = _favorites.contains(id);
     final lat = (data['latitude'] as num?)?.toDouble() ?? 15.5007;
@@ -648,7 +650,7 @@ class _MainShellState extends State<MainShell> {
                     }
                     final docs = snapshot.data?.docs ?? [];
                     final items = docs.map((d) {
-                      final map = Map<String, dynamic>.from(d.data() as Map);
+                      final map = ProductMap.from(d.data() as Map);
                       map['id'] = d.id;
                       return map;
                     }).toList();
