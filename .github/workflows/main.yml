@@ -34,16 +34,21 @@ jobs:
             flutter create . --org sd.wainalgaha --project-name wain_algaha --platforms=android
           fi
 
-      - name: Ensure INTERNET permission and url_launcher queries in AndroidManifest
+      - name: Ensure permissions and url_launcher queries in AndroidManifest
         run: |
           python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           add = """    <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
               <queries>
                   <intent>
                       <action android:name="android.intent.action.VIEW"/>
                       <data android:scheme="https"/>
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.VIEW"/>
+                      <data android:scheme="whatsapp"/>
                   </intent>
               </queries>\n"""
           if "android.permission.INTERNET" not in s:
