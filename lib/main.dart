@@ -324,9 +324,8 @@ class _HomeScreenState extends State<HomeScreen> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
-        if (!snapshot.hasData |
-
-| snapshot.data!.docs.isEmpty) {
+        if (!snapshot.hasData ||
+            snapshot.data!.docs.isEmpty) {
           return const Center(child: Text('لا توجد منتجات مضافة حالياً'));
         }
 
