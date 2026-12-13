@@ -162,7 +162,9 @@ class _MainShellState extends State<MainShell> {
     if (savedJson != null && savedJson.isNotEmpty) {
       try {
         final decoded = jsonDecode(savedJson) as List<dynamic>;
-        parsedLocal = decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        parsedLocal = decoded
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
       } catch (_) {}
     }
 
@@ -258,7 +260,8 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _openMap(double lat, double lng) async {
-    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+    final uri =
+        Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
     try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
@@ -272,7 +275,8 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _openWhatsApp(String phone, String text) async {
     final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
-    final uri = Uri.parse('https://wa.me/$cleanPhone?text=${Uri.encodeComponent(text)}');
+    final uri =
+        Uri.parse('https://wa.me/$cleanPhone?text=${Uri.encodeComponent(text)}');
     try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
@@ -305,7 +309,10 @@ class _MainShellState extends State<MainShell> {
                     children: [
                       Text(
                         'السعر: ${product['price']} جنيه سوداني',
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.teal),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.teal,
+                        ),
                       ),
                       const SizedBox(height: 10),
                       TextField(
@@ -325,7 +332,9 @@ class _MainShellState extends State<MainShell> {
                           'بنكك (Bankak)',
                           'فوري (Fawry)',
                           'الدفع عند الاستلام',
-                        ].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+                        ]
+                            .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                            .toList(),
                         onChanged: (val) {
                           if (val != null) setStateDialog(() => selectedMethod = val);
                         },
@@ -375,7 +384,8 @@ class _MainShellState extends State<MainShell> {
                           'طريقة الدفع: $selectedMethod\n'
                           'رقم الإشعار: ${txCtrl.text.trim().isEmpty ? "-" : txCtrl.text.trim()}\n'
                           'هاتفي: ${phoneCtrl.text.trim().isEmpty ? "-" : phoneCtrl.text.trim()}';
-                      final shopPhone = (product['phone'] ?? '249912345678').toString();
+                      final shopPhone =
+                          (product['phone'] ?? '249912345678').toString();
                       if (dialogContext.mounted) Navigator.pop(dialogContext);
                       await _openWhatsApp(shopPhone, msg);
                     },
@@ -402,7 +412,8 @@ class _MainShellState extends State<MainShell> {
       if (_selectedCity != 'الكل' && (item['city'] ?? '') != _selectedCity) {
         return false;
       }
-      if (_selectedCategory != 'الكل' && (item['category'] ?? 'متنوع') != _selectedCategory) {
+      if (_selectedCategory != 'الكل' &&
+          (item['category'] ?? 'متنوع') != _selectedCategory) {
         return false;
       }
       return true;
@@ -441,7 +452,7 @@ class _MainShellState extends State<MainShell> {
     final distText = _formatDistanceKm(data);
     final areaText = (data['area'] ?? '').toString();
     final locationLabel = areaText.isEmpty
-        ? '${data['shopName']} - ${data['city']}'
+        ? '${data['shopName']} -${data['city']}'
         : '${data['shopName']} - ${data['city']} ($areaText)';
 
     return Card(
@@ -458,7 +469,10 @@ class _MainShellState extends State<MainShell> {
                 Expanded(
                   child: Text(
                     data['name']?.toString() ?? '',
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -503,7 +517,8 @@ class _MainShellState extends State<MainShell> {
                 ),
                 OutlinedButton.icon(
                   onPressed: () {
-                    final shopPhone = (data['phone'] ?? '249912345678').toString();
+                    final shopPhone =
+                        (data['phone'] ?? '249912345678').toString();
                     _openWhatsApp(
                       shopPhone,
                       'مرحباً ${data['shopName']}، هل يتوفر منتج (${data['name']}) وبكم السعر الآن؟',
@@ -512,463 +527,4 @@ class _MainShellState extends State<MainShell> {
                   icon: const Icon(Icons.chat, color: Colors.green),
                   label: const Text('واتساب'),
                 ),
-                ElevatedButton.icon(
-                  onPressed: () => _showPaymentDialog(context, data),
-                  icon: const Icon(Icons.payment),
-                  label: const Text('اطلب وادفع'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCatalogTab() {
-    final combinedDemo = [..._localProducts, ..._defaultProducts];
-
-    return Column(
-      children: [
-        if (!widget.firebaseReady)
-          Container(
-            width: double.infinity,
-            color: Colors.amber.shade100,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: const Text(
-              'وضع المعاينة: المنتجات المضافة تُحفظ على هاتفك، ويمكن ربط Firebase لاحقاً.',
-              style: TextStyle(fontSize: 12),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  decoration: InputDecoration(
-                    hintText: 'ابحث عن منتج أو متجر...',
-                    prefixIcon: const Icon(Icons.search),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    filled: true,
-                    fillColor: Colors.grey[100],
-                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                  ),
-                  onChanged: (v) => setState(() => _searchQuery = v.trim()),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                tooltip: 'ترتيب حسب الأقرب إليك',
-                onPressed: () => _acquireCurrentPosition(),
-                icon: const Icon(Icons.my_location),
-              ),
-              IconButton.filledTonal(
-                tooltip: 'المفضلة',
-                onPressed: () => setState(() => _onlyFavorites = !_onlyFavorites),
-                icon: Icon(
-                  _onlyFavorites ? Icons.favorite : Icons.favorite_border,
-                  color: _onlyFavorites ? Colors.red : null,
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(
-          height: 40,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            itemCount: _cities.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 6),
-            itemBuilder: (context, idx) {
-              final city = _cities[idx];
-              return ChoiceChip(
-                label: Text(city),
-                selected: _selectedCity == city,
-                onSelected: (_) => setState(() => _selectedCity = city),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 4),
-        SizedBox(
-          height: 38,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            itemCount: _categories.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 6),
-            itemBuilder: (context, idx) {
-              final cat = _categories[idx];
-              return FilterChip(
-                label: Text(cat),
-                selected: _selectedCategory == cat,
-                onSelected: (_) => setState(() => _selectedCategory = cat),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 4),
-        Expanded(
-          child: widget.firebaseReady
-              ? StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance.collection('products').snapshots(),
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    final docs = snapshot.data?.docs ?? [];
-                    final items = docs.map((d) {
-                      final map = Map<String, dynamic>.from(d.data() as Map);
-                      map['id'] = d.id;
-                      return map;
-                    }).toList();
-                    final list = _applyFilters(items);
-                    if (list.isEmpty) {
-                      return const Center(child: Text('لا توجد نتائج مطابقة'));
-                    }
-                    return ListView.builder(
-                      itemCount: list.length,
-                      itemBuilder: (context, i) => _buildProductCard(list[i]),
-                    );
-                  },
-                )
-              : Builder(
-                  builder: (context) {
-                    final list = _applyFilters(combinedDemo);
-                    if (list.isEmpty) {
-                      return const Center(child: Text('لا توجد نتائج مطابقة'));
-                    }
-                    return ListView.builder(
-                      itemCount: list.length,
-                      itemBuilder: (context, i) => _buildProductCard(list[i]),
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMerchantTab() {
-    final nameCtrl = TextEditingController();
-    final priceCtrl = TextEditingController();
-    final shopCtrl = TextEditingController();
-    final areaCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    String city = 'بورتسودان';
-    String category = 'طاقة شمسية';
-    double? lat;
-    double? lng;
-    bool saving = false;
-
-    return StatefulBuilder(
-      builder: (ctx, setMerchantState) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'إضافة منتج جديد وتحديد موقع المتجر',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'اسم المنتج',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: priceCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'السعر بالجنيه السوداني',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: shopCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'اسم المتجر',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                value: city,
-                decoration: const InputDecoration(
-                  labelText: 'المدينة / الولاية',
-                  border: OutlineInputBorder(),
-                ),
-                items: _cities
-                    .where((c) => c != 'الكل')
-                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) setMerchantState(() => city = v);
-                },
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: areaCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'الحي أو السوق (مثال: السوق الكبير)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                value: category,
-                decoration: const InputDecoration(
-                  labelText: 'الفئة',
-                  border: OutlineInputBorder(),
-                ),
-                items: _categories
-                    .where((c) => c != 'الكل')
-                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) setMerchantState(() => category = v);
-                },
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'رقم واتساب المتجر (مثال: 2499xxxxxxxx)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final pos = await _acquireCurrentPosition();
-                  if (pos != null) {
-                    setMerchantState(() {
-                      lat = pos.latitude;
-                      lng = pos.longitude;
-                    });
-                  }
-                },
-                icon: const Icon(Icons.gps_fixed),
-                label: Text(
-                  lat == null
-                      ? 'التقاط إحداثيات موقع المحل تلقائياً (GPS)'
-                      : 'تم تحديد الموقع (${lat!.toStringAsFixed(4)}, ${lng!.toStringAsFixed(4)})',
-                ),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: saving
-                    ? null
-                    : () async {
-                        if (nameCtrl.text.trim().isEmpty ||
-                            priceCtrl.text.trim().isEmpty ||
-                            shopCtrl.text.trim().isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('يرجى إدخال اسم المنتج والسعر واسم المتجر'),
-                            ),
-                          );
-                          return;
-                        }
-                        setMerchantState(() => saving = true);
-                        final productData = {
-                          'id': 'local_${DateTime.now().millisecondsSinceEpoch}',
-                          'name': nameCtrl.text.trim(),
-                          'price': int.tryParse(priceCtrl.text.trim()) ?? 0,
-                          'shopName': shopCtrl.text.trim(),
-                          'city': city,
-                          'area': areaCtrl.text.trim(),
-                          'category': category,
-                          'phone': phoneCtrl.text.trim().isEmpty
-                              ? '249912345678'
-                              : phoneCtrl.text.trim(),
-                          'latitude': lat ?? 15.5007,
-                          'longitude': lng ?? 32.5599,
-                        };
-
-                        if (widget.firebaseReady) {
-                          await FirebaseFirestore.instance
-                              .collection('products')
-                              .add(productData);
-                        } else {
-                          await _saveLocalProduct(productData);
-                        }
-
-                        if (mounted) {
-                          setMerchantState(() => saving = false);
-                          nameCtrl.clear();
-                          priceCtrl.clear();
-                          areaCtrl.clear();
-                          setState(() => _currentIndex = 0);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('تمت إضافة المنتج بنجاح')),
-                          );
-                        }
-                      },
-                icon: const Icon(Icons.add_business),
-                label: Text(saving ? 'جاري الحفظ...' : 'نشر المنتج'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'وين ألقاها - السودان',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-      ),
-      body: _currentIndex == 0 ? _buildCatalogTab() : _buildMerchantTab(),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.search),
-            label: 'البحث والمنتجات',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.storefront),
-            label: 'إضافة منتج',
-          ),
-        ],
-      ),
-    );
-  }
-}
-         const Divider(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => _openMap(lat, lng),
-                  icon: const Icon(Icons.location_on, color: Colors.red),
-                  label: const Text('موقع المحل'),
-                ),
-                ElevatedButton.icon(
-                  onPressed: () => _showPaymentDialog(context, data),
-                  icon: const Icon(Icons.payment),
-                  label: const Text('اطلب وادفع'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildListBody() {
-    if (!widget.firebaseReady) {
-      final filtered = _demoProducts.where((item) {
-        return item['name']
-            .toString()
-            .toLowerCase()
-            .contains(searchQuery.toLowerCase());
-      }).toList();
-
-      if (filtered.isEmpty) {
-        return const Center(child: Text('لم يتم العثور على هذا المنتج'));
-      }
-      return ListView.builder(
-        itemCount: filtered.length,
-        itemBuilder: (context, i) => _buildProductCard(filtered[i]),
-      );
-    }
-
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection('products').snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (!snapshot.hasData ||
-            snapshot.data!.docs.isEmpty) {
-          return const Center(child: Text('لا توجد منتجات مضافة حالياً'));
-        }
-
-        final products = snapshot.data!.docs.where((doc) {
-          final name = doc['name'].toString().toLowerCase();
-          return name.contains(searchQuery.toLowerCase());
-        }).toList();
-
-        if (products.isEmpty) {
-          return const Center(child: Text('لم يتم العثور على هذا المنتج'));
-        }
-
-        return ListView.builder(
-          itemCount: products.length,
-          itemBuilder: (context, index) {
-            final data = products[index].data() as Map<String, dynamic>;
-            return _buildProductCard(data);
-          },
-        );
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'وين ألقاها - السودان',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-      ),
-      body: Column(
-        children: [
-          if (!widget.firebaseReady)
-            Container(
-              width: double.infinity,
-              color: Colors.amber.shade100,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: const Text(
-                'وضع المعاينة التجريبي: أضف مفاتيح Firebase في main.dart للاتصال المباشر.',
-                style: TextStyle(fontSize: 12),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'ابحث عن أي منتج (مثال: بطارية، شاحن، دواء)...',
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                filled: true,
-                fillColor: Colors.grey[100],
-              ),
-              onChanged: (value) {
-                setState(() {
-                  searchQuery = value.trim();
-                });
-              },
-            ),
-          ),
-          Expanded(child: _buildListBody()),
-        ],
-      ),
-    );
-  }
-}
+                ElevatedButton
