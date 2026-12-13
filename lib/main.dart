@@ -8,23 +8,33 @@ import 'package:url_launcher/url_launcher.dart';
 
 typedef ProductMap = Map<String, dynamic>;
 
+// =========================================================
+// ضع مفاتيح مشروع Firebase الحقيقية هنا لتفعيل الاتصال المباشر:
+// =========================================================
 const String _apiKey = 'YOUR_API_KEY';
 const String _appId = 'YOUR_APP_ID';
 const String _messagingSenderId = 'YOUR_SENDER_ID';
 const String _projectId = 'YOUR_PROJECT_ID';
 
+bool get _hasFirebaseKeys =>
+    _apiKey != 'YOUR_API_KEY' &&
+    _appId != 'YOUR_APP_ID' &&
+    _messagingSenderId != 'YOUR_SENDER_ID' &&
+    _projectId != 'YOUR_PROJECT_ID' &&
+    _projectId.trim().isNotEmpty;
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   bool firebaseReady = false;
 
-  if (_projectId != 'YOUR_PROJECT_ID') {
+  if (_hasFirebaseKeys) {
     try {
       await Firebase.initializeApp(
-        options: const FirebaseOptions(
-          apiKey: _apiKey,
-          appId: _appId,
-          messagingSenderId: _messagingSenderId,
-          projectId: _projectId,
+        options: FirebaseOptions(
+          apiKey: _apiKey.trim(),
+          appId: _appId.trim(),
+          messagingSenderId: _messagingSenderId.trim(),
+          projectId: _projectId.trim(),
         ),
       );
       firebaseReady = true;
@@ -34,6 +44,19 @@ void main() async {
   }
 
   runApp(WainAlgahaApp(firebaseReady: firebaseReady));
+}
+
+String _normalizeArabic(String input) {
+  return input
+      .toLowerCase()
+      .replaceAll('أ', 'ا')
+      .replaceAll('إ', 'ا')
+      .replaceAll('آ', 'ا')
+      .replaceAll('ى', 'ي')
+      .replaceAll('ة', 'ه')
+      .replaceAll('ؤ', 'و')
+      .replaceAll('ئ', 'ي')
+      .trim();
 }
 
 class WainAlgahaApp extends StatelessWidget {
@@ -70,11 +93,14 @@ class _MainShellState extends State<MainShell> {
   SharedPreferencesWithCache? _prefsCache;
   Set<String> _favorites = {};
   List<ProductMap> _localProducts = [];
+  List<ProductMap> _localOrders = [];
   Position? _userPosition;
 
+  final TextEditingController _searchCtrl = TextEditingController();
   String _searchQuery = '';
   String _selectedCity = 'الكل';
   String _selectedCategory = 'الكل';
+  String _sortMode = 'price_asc'; // price_asc | price_desc | nearest | default
   bool _onlyFavorites = false;
 
   final List<String> _cities = [
@@ -109,6 +135,18 @@ class _MainShellState extends State<MainShell> {
       'longitude': 37.2164,
     },
     {
+      'id': 'p1_alt',
+      'name': 'بطارية طاقة شمسية 150 أمبير',
+      'price': 335000,
+      'category': 'طاقة شمسية',
+      'shopName': 'مركز البحر الأحمر للطاقة',
+      'city': 'بورتسودان',
+      'area': 'حي المطار',
+      'phone': '249912345685',
+      'latitude': 19.5850,
+      'longitude': 37.2100,
+    },
+    {
       'id': 'p2',
       'name': 'شاحن أصلي سريع USB-C',
       'price': 28000,
@@ -119,6 +157,18 @@ class _MainShellState extends State<MainShell> {
       'phone': '249912345679',
       'latitude': 17.7022,
       'longitude': 33.9864,
+    },
+    {
+      'id': 'p2_alt',
+      'name': 'شاحن أصلي سريع USB-C',
+      'price': 31000,
+      'category': 'إلكترونيات',
+      'shopName': 'متجر الشمال للاتصالات',
+      'city': 'دنقلا',
+      'area': 'السوق',
+      'phone': '249912345686',
+      'latitude': 19.1698,
+      'longitude': 30.4749,
     },
     {
       'id': 'p3',
@@ -152,30 +202,39 @@ class _MainShellState extends State<MainShell> {
     _initLocalStorage();
   }
 
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _initLocalStorage() async {
     final cache = await SharedPreferencesWithCache.create(
       cacheOptions: const SharedPreferencesWithCacheOptions(
-        allowList: {'favorites_ids', 'local_products_json'},
+        allowList: {'favorites_ids', 'local_products_json', 'local_orders_json'},
       ),
     );
     final savedFavs = cache.getStringList('favorites_ids') ?? [];
-    final savedJson = cache.getString('local_products_json');
-    List<ProductMap> parsedLocal = [];
-    if (savedJson != null && savedJson.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(savedJson) as List<dynamic>;
-        parsedLocal = decoded
-            .map((e) => ProductMap.from(e as Map))
-            .toList();
-      } catch (_) {}
-    }
+    final parsedLocal = _decodeList(cache.getString('local_products_json'));
+    final parsedOrders = _decodeList(cache.getString('local_orders_json'));
 
     if (mounted) {
       setState(() {
         _prefsCache = cache;
         _favorites = savedFavs.toSet();
         _localProducts = parsedLocal;
+        _localOrders = parsedOrders;
       });
+    }
+  }
+
+  List<ProductMap> _decodeList(String? rawJson) {
+    if (rawJson == null || rawJson.isEmpty) return [];
+    try {
+      final decoded = jsonDecode(rawJson) as List<dynamic>;
+      return decoded.map((e) => ProductMap.from(e as Map)).toList();
+    } catch (_) {
+      return [];
     }
   }
 
@@ -197,6 +256,16 @@ class _MainShellState extends State<MainShell> {
     await _prefsCache?.setString(
       'local_products_json',
       jsonEncode(_localProducts),
+    );
+  }
+
+  Future<void> _saveLocalOrder(ProductMap order) async {
+    setState(() {
+      _localOrders.insert(0, order);
+    });
+    await _prefsCache?.setString(
+      'local_orders_json',
+      jsonEncode(_localOrders),
     );
   }
 
@@ -237,7 +306,10 @@ class _MainShellState extends State<MainShell> {
         ),
       );
       if (mounted) {
-        setState(() => _userPosition = pos);
+        setState(() {
+          _userPosition = pos;
+          _sortMode = 'nearest';
+        });
       }
       return pos;
     } catch (e) {
@@ -250,17 +322,22 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
-  String? _formatDistanceKm(ProductMap data) {
+  double? _distanceMeters(ProductMap data) {
     if (_userPosition == null) return null;
     final lat = (data['latitude'] as num?)?.toDouble();
     final lng = (data['longitude'] as num?)?.toDouble();
     if (lat == null || lng == null) return null;
-    final meters = Geolocator.distanceBetween(
+    return Geolocator.distanceBetween(
       _userPosition!.latitude,
       _userPosition!.longitude,
       lat,
       lng,
     );
+  }
+
+  String? _formatDistanceKm(ProductMap data) {
+    final meters = _distanceMeters(data);
+    if (meters == null) return null;
     final km = meters / 1000.0;
     return km < 1 ? '${meters.round()} م' : '${km.toStringAsFixed(1)} كم';
   }
@@ -292,6 +369,131 @@ class _MainShellState extends State<MainShell> {
         );
       }
     }
+  }
+
+  void _showPriceComparisonSheet(
+    BuildContext context,
+    ProductMap target,
+    List<ProductMap> allProducts,
+  ) {
+    final targetName = _normalizeArabic((target['name'] ?? '').toString());
+    final targetCategory = (target['category'] ?? '').toString();
+
+    final exactMatches = allProducts
+        .where((p) => _normalizeArabic((p['name'] ?? '').toString()) == targetName)
+        .toList();
+
+    final listToCompare = exactMatches.length > 1
+        ? exactMatches
+        : allProducts
+            .where((p) => (p['category'] ?? '') == targetCategory)
+            .toList();
+
+    listToCompare.sort((a, b) {
+      final pa = (a['price'] as num?)?.toInt() ?? 0;
+      final pb = (b['price'] as num?)?.toInt() ?? 0;
+      return pa.compareTo(pb);
+    });
+
+    final lowestPrice = listToCompare.isEmpty
+        ? ((target['price'] as num?)?.toInt() ?? 0)
+        : ((listToCompare.first['price'] as num?)?.toInt() ?? 0);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetCtx) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  exactMatches.length > 1
+                      ? 'مقارنة أسعار: ${target['name']}'
+                      : 'مقارنة أسعار فئة: $targetCategory',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'أقل سعر متوفر: $lowestPrice ج.س',
+                  style: const TextStyle(
+                    color: Colors.teal,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Divider(height: 18),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: listToCompare.length,
+                    separatorBuilder: (_, __) => const Divider(height: 10),
+                    itemBuilder: (_, idx) {
+                      final item = listToCompare[idx];
+                      final price = (item['price'] as num?)?.toInt() ?? 0;
+                      final diff = price - lowestPrice;
+                      final isCheapest = idx == 0;
+                      final dist = _formatDistanceKm(item);
+
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${item['shopName']} (${item['city']})',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '$price ج.س',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: isCheapest
+                                    ? Colors.green[700]
+                                    : Colors.teal,
+                              ),
+                            ),
+                          ],
+                        ),
+                        subtitle: Text(
+                          isCheapest
+                              ? 'الأقل سعراً${dist != null ? ' • $dist' : ''}'
+                              : 'أعلى بـ +$diff ج.س عن الأقل${dist != null ? ' • $dist' : ''}',
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.chat, color: Colors.green),
+                          onPressed: () {
+                            final phone =
+                                (item['phone'] ?? '249912345678').toString();
+                            Navigator.pop(sheetCtx);
+                            _openWhatsApp(
+                              phone,
+                              'مرحباً ${item['shopName']}، أستفسر عن سعر (${item['name']}) المعروض بـ $price ج.س.',
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _showPaymentDialog(BuildContext context, ProductMap product) {
@@ -377,18 +579,26 @@ class _MainShellState extends State<MainShell> {
                     icon: const Icon(Icons.chat),
                     label: const Text('تأكيد وإرسال واتساب'),
                     onPressed: () async {
+                      final orderRecord = {
+                        'productName': product['name'],
+                        'shopName': product['shopName'],
+                        'price': product['price'],
+                        'customerPhone': phoneCtrl.text.trim(),
+                        'paymentMethod': selectedMethod,
+                        'transactionId': txCtrl.text.trim(),
+                        'status': 'قيد المراجعة',
+                        'date': DateTime.now().toString().substring(0, 16),
+                      };
+
+                      await _saveLocalOrder(orderRecord);
+
                       if (widget.firebaseReady) {
                         await FirebaseFirestore.instance.collection('orders').add({
-                          'productName': product['name'],
-                          'shopName': product['shopName'],
-                          'price': product['price'],
-                          'customerPhone': phoneCtrl.text.trim(),
-                          'paymentMethod': selectedMethod,
-                          'transactionId': txCtrl.text.trim(),
-                          'status': 'قيد المراجعة',
+                          ...orderRecord,
                           'timestamp': FieldValue.serverTimestamp(),
                         });
                       }
+
                       final msg =
                           'مرحباً ${product['shopName']}، أرغب في طلب: ${product['name']} (${product['price']} ج.س)\n'
                           'طريقة الدفع: $selectedMethod\n'
@@ -410,14 +620,11 @@ class _MainShellState extends State<MainShell> {
   }
 
   List<ProductMap> _applyFilters(List<ProductMap> source) {
+    final normQuery = _normalizeArabic(_searchQuery);
+
     final filtered = source.where((item) {
       final id = (item['id'] ?? item['name']).toString();
       if (_onlyFavorites && !_favorites.contains(id)) return false;
-
-      final name = (item['name'] ?? '').toString().toLowerCase();
-      final shop = (item['shopName'] ?? '').toString().toLowerCase();
-      final q = _searchQuery.toLowerCase();
-      if (q.isNotEmpty && !name.contains(q) && !shop.contains(q)) return false;
 
       if (_selectedCity != 'الكل' && (item['city'] ?? '') != _selectedCity) {
         return false;
@@ -426,27 +633,38 @@ class _MainShellState extends State<MainShell> {
           (item['category'] ?? 'متنوع') != _selectedCategory) {
         return false;
       }
+
+      if (normQuery.isNotEmpty) {
+        final name = _normalizeArabic((item['name'] ?? '').toString());
+        final shop = _normalizeArabic((item['shopName'] ?? '').toString());
+        final area = _normalizeArabic((item['area'] ?? '').toString());
+        final city = _normalizeArabic((item['city'] ?? '').toString());
+        if (!name.contains(normQuery) &&
+            !shop.contains(normQuery) &&
+            !area.contains(normQuery) &&
+            !city.contains(normQuery)) {
+          return false;
+        }
+      }
       return true;
     }).toList();
 
-    if (_userPosition != null) {
+    if (_sortMode == 'price_asc') {
       filtered.sort((a, b) {
-        final latA = (a['latitude'] as num?)?.toDouble() ?? 999;
-        final lngA = (a['longitude'] as num?)?.toDouble() ?? 999;
-        final latB = (b['latitude'] as num?)?.toDouble() ?? 999;
-        final lngB = (b['longitude'] as num?)?.toDouble() ?? 999;
-        final dA = Geolocator.distanceBetween(
-          _userPosition!.latitude,
-          _userPosition!.longitude,
-          latA,
-          lngA,
-        );
-        final dB = Geolocator.distanceBetween(
-          _userPosition!.latitude,
-          _userPosition!.longitude,
-          latB,
-          lngB,
-        );
+        final pa = (a['price'] as num?)?.toInt() ?? 0;
+        final pb = (b['price'] as num?)?.toInt() ?? 0;
+        return pa.compareTo(pb);
+      });
+    } else if (_sortMode == 'price_desc') {
+      filtered.sort((a, b) {
+        final pa = (a['price'] as num?)?.toInt() ?? 0;
+        final pb = (b['price'] as num?)?.toInt() ?? 0;
+        return pb.compareTo(pa);
+      });
+    } else if (_sortMode == 'nearest' && _userPosition != null) {
+      filtered.sort((a, b) {
+        final dA = _distanceMeters(a) ?? 999999999;
+        final dB = _distanceMeters(b) ?? 999999999;
         return dA.compareTo(dB);
       });
     }
@@ -454,7 +672,7 @@ class _MainShellState extends State<MainShell> {
     return filtered;
   }
 
-  Widget _buildProductCard(ProductMap data) {
+  Widget _buildProductCard(ProductMap data, List<ProductMap> allProducts) {
     final id = (data['id'] ?? data['name']).toString();
     final isFav = _favorites.contains(id);
     final lat = (data['latitude'] as num?)?.toDouble() ?? 15.5007;
@@ -526,6 +744,12 @@ class _MainShellState extends State<MainShell> {
                   label: const Text('الخريطة'),
                 ),
                 OutlinedButton.icon(
+                  onPressed: () =>
+                      _showPriceComparisonSheet(context, data, allProducts),
+                  icon: const Icon(Icons.compare_arrows, color: Colors.blue),
+                  label: const Text('قارن الأسعار'),
+                ),
+                OutlinedButton.icon(
                   onPressed: () {
                     final shopPhone =
                         (data['phone'] ?? '249912345678').toString();
@@ -561,7 +785,7 @@ class _MainShellState extends State<MainShell> {
             color: Colors.amber.shade100,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: const Text(
-              'وضع المعاينة: المنتجات المضافة تُحفظ على هاتفك، ويمكن ربط Firebase لاحقاً.',
+              'وضع المعاينة: أضف مفاتيح Firebase في أعلى main.dart لتفعيل قاعدة البيانات السحابية.',
               style: TextStyle(fontSize: 12),
               textAlign: TextAlign.center,
             ),
@@ -572,9 +796,20 @@ class _MainShellState extends State<MainShell> {
             children: [
               Expanded(
                 child: TextField(
+                  controller: _searchCtrl,
+                  textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'ابحث عن منتج أو متجر...',
-                    prefixIcon: const Icon(Icons.search),
+                    hintText: 'بحث سريع: منتج، متجر، حي، مدينة...',
+                    prefixIcon: const Icon(Icons.bolt, color: Colors.teal),
+                    suffixIcon: _searchQuery.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -582,7 +817,7 @@ class _MainShellState extends State<MainShell> {
                     fillColor: Colors.grey[100],
                     contentPadding: const EdgeInsets.symmetric(vertical: 0),
                   ),
-                  onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                  onChanged: (v) => setState(() => _searchQuery = v),
                 ),
               ),
               const SizedBox(width: 8),
@@ -603,7 +838,40 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         SizedBox(
-          height: 40,
+          height: 38,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            children: [
+              ChoiceChip(
+                label: const Text('الأقل سعراً'),
+                selected: _sortMode == 'price_asc',
+                onSelected: (_) => setState(
+                  () =>
+                      _sortMode = _sortMode == 'price_asc' ? 'default' : 'price_asc',
+                ),
+              ),
+              const SizedBox(width: 6),
+              ChoiceChip(
+                label: const Text('الأعلى سعراً'),
+                selected: _sortMode == 'price_desc',
+                onSelected: (_) => setState(
+                  () => _sortMode =
+                      _sortMode == 'price_desc' ? 'default' : 'price_desc',
+                ),
+              ),
+              const SizedBox(width: 6),
+              ChoiceChip(
+                label: const Text('الأقرب موقعاً'),
+                selected: _sortMode == 'nearest',
+                onSelected: (_) => _acquireCurrentPosition(),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        SizedBox(
+          height: 38,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -660,7 +928,8 @@ class _MainShellState extends State<MainShell> {
                     }
                     return ListView.builder(
                       itemCount: list.length,
-                      itemBuilder: (context, i) => _buildProductCard(list[i]),
+                      itemBuilder: (context, i) =>
+                          _buildProductCard(list[i], items),
                     );
                   },
                 )
@@ -672,7 +941,8 @@ class _MainShellState extends State<MainShell> {
                     }
                     return ListView.builder(
                       itemCount: list.length,
-                      itemBuilder: (context, i) => _buildProductCard(list[i]),
+                      itemBuilder: (context, i) =>
+                          _buildProductCard(list[i], combinedDemo),
                     );
                   },
                 ),
@@ -856,8 +1126,46 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  Widget _buildOrdersTab() {
+    if (_localOrders.isEmpty) {
+      return const Center(
+        child: Text('لا توجد طلبات مسجلة بعد على هذا الجهاز'),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: _localOrders.length,
+      itemBuilder: (context, index) {
+        final order = _localOrders[index];
+        final tx = (order['transactionId'] ?? '').toString();
+        return Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          child: ListTile(
+            leading: const Icon(Icons.receipt_long, color: Colors.teal),
+            title: Text(
+              '${order['productName']} (${order['price']} ج.س)',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: Text(
+              'المتجر: ${order['shopName']}\n'
+              'الدفع: ${order['paymentMethod']}${tx.isNotEmpty ? ' • إشعار: $tx' : ''}\n'
+              'الحالة: ${order['status']} • ${order['date'] ?? ''}',
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final tabs = [
+      _buildCatalogTab(),
+      _buildMerchantTab(),
+      _buildOrdersTab(),
+    ];
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -866,7 +1174,7 @@ class _MainShellState extends State<MainShell> {
         ),
         centerTitle: true,
       ),
-      body: _currentIndex == 0 ? _buildCatalogTab() : _buildMerchantTab(),
+      body: tabs[_currentIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
@@ -878,6 +1186,10 @@ class _MainShellState extends State<MainShell> {
           NavigationDestination(
             icon: Icon(Icons.storefront),
             label: 'إضافة منتج',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long),
+            label: 'طلباتي',
           ),
         ],
       ),
