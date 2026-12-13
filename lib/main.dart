@@ -527,4 +527,9 @@ class _MainShellState extends State<MainShell> {
                   icon: const Icon(Icons.chat, color: Colors.green),
                   label: const Text('واتساب'),
                 ),
-                ElevatedButton
+                                ElevatedButton.icon(
+                  onPressed: () => _showPaymentDialog(context, data),
+                  icon: const Icon(Icons.payment),
+                  label: const Text('اطلب وادفع'),
+                ),
+
